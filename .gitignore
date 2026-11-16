@@ -5,6 +5,6 @@
 
 /Tasks/
 
-.env
+.env*
 
 .ruff_cache

@@ -1,5 +1,5 @@
-from connections.redis_connector import RedisManager
 from config import settings
+from connections.redis_connector import RedisManager
 
 redis = RedisManager(
     host=settings.REDIS_HOST,

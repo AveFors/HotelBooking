@@ -10,11 +10,7 @@ from src.config import settings
 from src.database import Base
 
 # Importing models registers their tables in Base.metadata for autogenerate.
-from src.models.bookings import BookingsOrm  # noqa: F401
-from src.models.facilities import FacilitiesOrm  # noqa: F401
-from src.models.hotels import HotelsOrm  # noqa: F401
-from src.models.rooms import RoomsOrm  # noqa: F401
-from src.models.users import UsersOrm  # noqa: F401
+from src.models import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

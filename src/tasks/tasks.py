@@ -1,11 +1,11 @@
 import asyncio
 from pathlib import Path
+
 from PIL import Image
 
-
+from src.database import async_session_maker_null_pool
 from src.tasks.celery_app import celery_instance
 from src.utils.db_manager import DBManager
-from src.database import async_session_maker_null_pool
 
 
 @celery_instance.task
@@ -35,7 +35,7 @@ def resize_image(image_path: str):
 
 async def sync_wrapper_over_booking_today_checkin():
     async with DBManager(session_factory=async_session_maker_null_pool) as db:
-        bookings = db.bookings.get_bookings_today()
+        bookings = await db.bookings.get_bookings_today()
         print(f"{bookings=}")
 
 
