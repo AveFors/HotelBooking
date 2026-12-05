@@ -1,17 +1,27 @@
-import pytest
-from pathlib import Path
-from httpx import ASGITransport, AsyncClient
 import json
+from pathlib import Path
+from unittest.mock import patch
 
+patch(
+    "src.init_redis.redis.get",
+    return_value=None,
+).start()
+patch(
+    "src.init_redis.redis.set",
+    return_value=True,
+).start()
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from src.api.dependencies import get_db
+from src.config import settings
+from src.database import Base, async_session_maker_null_pool, engine_null_pool
+from src.main import app
+from src.models import *
 from src.schemas.hotels import HotelCreate
 from src.schemas.rooms import RoomAdd
-from src.config import settings
-from src.database import Base, engine_null_pool
-from src.models import *
-from src.main import app
-from src.database import async_session_maker_null_pool
 from src.utils.db_manager import DBManager
-
 
 TESTS_DIR = Path(__file__).parent.resolve()
 
@@ -21,12 +31,20 @@ def check_test_mode():
     assert settings.MODE == "TEST"
 
 
-@pytest.fixture(scope="function")
-async def db():
+async def get_db_null_pool():
     async with DBManager(
         session_factory=async_session_maker_null_pool,
     ) as db:
         yield db
+
+
+@pytest.fixture(scope="function")
+async def db():
+    async for db in get_db_null_pool():
+        yield db
+
+
+app.dependency_overrides[get_db] = get_db_null_pool
 
 
 @pytest.fixture(scope="session")
@@ -34,7 +52,7 @@ async def ac():
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://test",
+        base_url="https://test",
     ) as ac:
         yield ac
 
@@ -79,3 +97,24 @@ async def register_user(setup_database):
                 "password": "1234",
             },
         )
+
+
+@pytest.fixture(scope="session")
+async def authenticated_ac(ac, register_user):
+    response = await ac.post(
+        "/auth/login",
+        json={
+            "email": "kot@pet.com",
+            "password": "1234",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.cookies
+
+    cookies_access_token = response.cookies["access_token"]
+
+    assert cookies_access_token
+    token = response.json()["access_token"]
+    assert cookies_access_token == token
+
+    yield ac
