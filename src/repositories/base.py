@@ -81,6 +81,7 @@ class BaseRepository:
             .returning(self.model)
         )
         result = await self.session.execute(stmt)
+        # TODO отделить хттп эксепшны от репозитория
         try:
             model = result.scalar_one()
         except MultipleResultsFound as exc:
@@ -101,6 +102,7 @@ class BaseRepository:
     async def delete(self, **filter_by):
         stmt = delete(self.model).filter_by(**filter_by).returning(self.model)
         result = await self.session.execute(stmt)
+        # TODO отделить хттп эксепшны от репозитория
         try:
             model = result.scalar_one()
         except MultipleResultsFound as exc:

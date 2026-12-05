@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from src.exceptions import RoomUnvailableError
 from src.api.dependencies import DBDep, PaginationDep, UserIdDep
 from src.schemas.bookings import BookingAdd, BookingCreate, BookingResponse
 
@@ -15,15 +16,23 @@ async def create_booking(
 
     room = await db.rooms.get_one_or_none(id=booking.room_id)
     if not room:
-        return HTTPException(status_code=404, detail="Комната не найдена.")
+        raise HTTPException(status_code=404, detail="Комната не найдена.")
 
-    add_booking = BookingAdd(
+    booking_data = BookingAdd(
         **booking.model_dump(),
-        room_id=booking.room_id,
         user_id=user_id,
         price=room.price,
     )
-    added_booking = await db.bookings.add(add_booking)
+    try:
+        added_booking = await db.bookings.add_booking(
+            hotel_id=room.hotel_id,
+            booking=booking_data,
+        )
+    except RoomUnvailableError:
+        raise HTTPException(
+            status_code=409,
+            detail="На выбранные даты нет свободных номеров",
+        )
     await db.commit()
 
     return {"status": "OK", "booking": added_booking}

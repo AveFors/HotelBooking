@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, HTTPException, Response
 
-from src.api.dependencies import DBDep
+from src.api.dependencies import DBDep, UserIdDep
 from src.schemas.users import UserAdd, UserRequestAdd
 from src.services.auth import AuthService
 
@@ -67,3 +67,18 @@ async def login(
 def logout(response: Response):
     response.delete_cookie("access_token")
     return {"status": "OK"}
+
+
+@router.get("/me", summary="Профиль")
+async def profile(
+    user_id: UserIdDep,
+    db: DBDep,
+):
+    user = await db.users.get_one_or_none(
+        id=user_id,
+    )
+
+    return {
+        "user_id": user.id,
+        "email": user.email,
+    }

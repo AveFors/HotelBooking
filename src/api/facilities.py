@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, HTTPException
 from src.api.dependencies import DBDep, PaginationDep
 from src.schemas.facilities import FacilityCreate
 
-from init_redis import redis
+from src.init_redis import redis
 
 router = APIRouter(prefix="/facilities", tags=["Удобства"])
 

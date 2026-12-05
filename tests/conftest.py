@@ -87,16 +87,14 @@ async def setup_database(check_test_mode):
 
 
 @pytest.fixture(scope="session", autouse=True)
-async def register_user(setup_database):
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        await ac.post(
-            url="/auth/register",
-            json={
-                "email": "kot@pet.com",
-                "password": "1234",
-            },
-        )
+async def register_user(setup_database, ac):
+    await ac.post(
+        url="/auth/register",
+        json={
+            "email": "kot@pet.com",
+            "password": "1234",
+        },
+    )
 
 
 @pytest.fixture(scope="session")
