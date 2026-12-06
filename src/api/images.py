@@ -8,7 +8,7 @@ router = APIRouter(prefix="/images", tags=["Изображения отелей"
 
 
 @router.get("/")
-async def upload_file(file: UploadFile):
+def upload_file(file: UploadFile):
     image_path = f"src/static/images/{file.filename}"
     with open(image_path, "wb+") as new_file:
         shutil.copyfileobj(file.file, new_file)

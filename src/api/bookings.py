@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
-from src.exceptions import RoomUnvailableError
 from src.api.dependencies import DBDep, PaginationDep, UserIdDep
+from src.exceptions import RoomUnvailableError
 from src.schemas.bookings import BookingAdd, BookingCreate, BookingResponse
 
 router = APIRouter(prefix="/bookings", tags=["Бронирования"])

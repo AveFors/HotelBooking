@@ -3,9 +3,9 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from src.database import async_session_maker
 from src.services.auth import AuthService
 from src.utils.db_manager import DBManager
-from src.database import async_session_maker
 
 
 class Pagination(BaseModel):

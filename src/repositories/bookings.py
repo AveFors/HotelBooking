@@ -1,14 +1,14 @@
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, literal
+from sqlalchemy import literal, select
 
 from src.exceptions import RoomUnvailableError
-from src.schemas.bookings import BookingAdd
-from src.schemas.rooms import RoomResponse
 from src.models.bookings import BookingsOrm
 from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import BookingDataMapper
 from src.repositories.utils import rooms_ids_for_booking
+from src.schemas.bookings import BookingAdd
 
 
 class BookingsRepository(BaseRepository):
@@ -16,7 +16,8 @@ class BookingsRepository(BaseRepository):
     mapper = BookingDataMapper
 
     async def get_bookings_today(self):
-        query = select(BookingsOrm).filter_by(date_from=date.today())
+        today = datetime.now(tz=ZoneInfo("Europe/Moscow")).date()
+        query = select(BookingsOrm).filter_by(date_from=today)
         result = await self.session.execute(query)
         print(result)
         return [

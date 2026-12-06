@@ -1,12 +1,11 @@
-from typing import Annotated
 import json
+from typing import Annotated
 
 from fastapi import APIRouter, Body, HTTPException
 
 from src.api.dependencies import DBDep, PaginationDep
-from src.schemas.facilities import FacilityCreate
-
 from src.init_redis import redis
+from src.schemas.facilities import FacilityCreate
 
 router = APIRouter(prefix="/facilities", tags=["Удобства"])
 
