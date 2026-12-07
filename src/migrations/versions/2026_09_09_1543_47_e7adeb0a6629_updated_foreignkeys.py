@@ -5,11 +5,12 @@ Revises: 94f56fee50d6
 Create Date: 2026-09-09 15:43:47.183553
 
 """
+
 from collections.abc import Sequence
 
 # revision identifiers, used by Alembic.
-revision: str = 'e7adeb0a6629'
-down_revision: str | Sequence[str] | None = '94f56fee50d6'
+revision: str = "e7adeb0a6629"
+down_revision: str | Sequence[str] | None = "94f56fee50d6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
