@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, HTTPException, Response
 
 from src.api.dependencies import DBDep, UserIdDep
+from src.exceptions import ObjectAlreadyExistsException, UserAlreadyExists
 from src.schemas.users import UserAdd, UserRequestAdd
 from src.services.auth import AuthService
 
@@ -32,7 +33,11 @@ async def register(
         email=user.email,
         hashed_password=hashed_password,
     )
-    await db.users.add(new_hashed_user)
+    try:
+        await db.users.add(new_hashed_user)
+    except ObjectAlreadyExistsException as exc:
+        raise HTTPException(status_code=409, detail="Пользователь уже зарегестрирован.")
+
     await db.commit()
     return {"status": "OK"}
 

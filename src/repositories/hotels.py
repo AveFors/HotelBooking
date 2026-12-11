@@ -13,28 +13,6 @@ class HotelsRepository(BaseRepository):
     model = HotelsOrm
     mapper = HotelDataMapper
 
-    # async def get_all(self, substring, limit, offset):
-    #     query = select(self.model)
-
-    #     if substring:
-    #         stmt = (
-    #             query.filter(
-    #                 (self.model.title.ilike(f"%{substring}%"))
-    #                 | (self.model.location.ilike(f"%{substring}%"))
-    #             )
-    #             .order_by(self.model.id)
-    #             .limit(limit)
-    #             .offset(offset)
-    #         )
-    #     else:
-    #         stmt = query.order_by(self.model.id).limit(limit).offset(offset)
-
-    #     result = await self.session.execute(stmt)
-    #     return [
-    #         self.mapper.map_to_domain_entity(orm)
-    #         for orm in result.scalars().all()
-    #     ]
-
     async def get_filtered_by_time(
         self,
         limit: int,
@@ -43,7 +21,6 @@ class HotelsRepository(BaseRepository):
         date_to: date,
         substring: str | None = None,
     ):
-
         rooms_ids_for_get = rooms_ids_for_booking(
             date_from=date_from,
             date_to=date_to,

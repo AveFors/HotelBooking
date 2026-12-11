@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from src.api.dependencies import DBDep, PaginationDep, UserIdDep
-from src.exceptions import RoomUnvailableError
+from src.exceptions import ObjectNotFoundException, RoomUnvailableError
 from src.schemas.bookings import BookingAdd, BookingCreate, BookingResponse
 
 router = APIRouter(prefix="/bookings", tags=["Бронирования"])
@@ -13,10 +13,13 @@ async def create_booking(
     booking: BookingCreate,
     db: DBDep,
 ) -> dict:
-
-    room = await db.rooms.get_one_or_none(id=booking.room_id)
-    if not room:
-        raise HTTPException(status_code=404, detail="Комната не найдена.")
+    try:
+        room = await db.rooms.get_one(id=booking.room_id)
+    except ObjectNotFoundException as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Комната не найдена.",
+        )
 
     booking_data = BookingAdd(
         **booking.model_dump(),
@@ -28,10 +31,10 @@ async def create_booking(
             hotel_id=room.hotel_id,
             booking=booking_data,
         )
-    except RoomUnvailableError:
+    except RoomUnvailableError as exc:
         raise HTTPException(
             status_code=409,
-            detail="На выбранные даты нет свободных номеров",
+            detail=exc.detail,
         )
     await db.commit()
 

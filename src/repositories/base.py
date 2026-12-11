@@ -1,9 +1,17 @@
-from fastapi import HTTPException
+from asyncpg import UniqueViolationError
 from pydantic import BaseModel
 from sqlalchemy import delete, insert, select, update
-from sqlalchemy.exc import MultipleResultsFound, NoResultFound
+from sqlalchemy.exc import IntegrityError, MultipleResultsFound, NoResultFound
 
 from src.database import Base
+from src.exceptions import (
+    BadDataException,
+    ObjectAlreadyExistsException,
+    ObjectMultipleResultsDeleteException,
+    ObjectMultipleResultsEditException,
+    ObjectNotFoundException,
+    UserAlreadyExists,
+)
 from src.repositories.mappers.base import DataMapper
 
 
@@ -43,9 +51,24 @@ class BaseRepository:
             return None
         return self.mapper.map_to_domain_entity(orm)
 
+    async def get_one(self, **filter_by):
+        query = select(self.model).filter_by(**filter_by)
+        result = await self.session.execute(query)
+        try:
+            orm = result.scalar_one()
+        except NoResultFound:
+            raise ObjectNotFoundException
+
+        return self.mapper.map_to_domain_entity(orm)
+
     async def add(self, schema: BaseModel):
         stmt = insert(self.model).values(**schema.model_dump()).returning(self.model)
-        result = await self.session.execute(stmt)
+        try:
+            result = await self.session.execute(stmt)
+        except IntegrityError as exc:
+            if isinstance(exc.orig.__cause__, UniqueViolationError):
+                raise ObjectAlreadyExistsException from exc
+            raise exc
         return self.mapper.map_to_domain_entity(result.scalar_one())
 
     async def add_bulk(
@@ -71,9 +94,8 @@ class BaseRepository:
             exclude=exclude,
         )
         if not values:
-            raise HTTPException(
-                status_code=400, detail="Не переданы поля для обновления."
-            )
+            raise BadDataException
+
         stmt = (
             update(self.model)
             .filter_by(**filter_by)
@@ -81,43 +103,28 @@ class BaseRepository:
             .returning(self.model)
         )
         result = await self.session.execute(stmt)
-        # TODO отделить хттп эксепшны от репозитория
         try:
             model = result.scalar_one()
-        except MultipleResultsFound as exc:
-            await self.session.rollback()
-            raise HTTPException(
-                status_code=400,
-                detail="Объектов для редактирования не может быть больше одного.",
-            ) from exc
-        except NoResultFound as exc:
-            await self.session.rollback()
-            raise HTTPException(
-                status_code=404,
-                detail="Объектов для редактирования не нашлось.",
-            ) from exc
-        else:
-            return self.mapper.map_to_domain_entity(model)
+        except MultipleResultsFound:
+            raise ObjectMultipleResultsEditException
+
+        except NoResultFound:
+            raise ObjectNotFoundException
+
+        return self.mapper.map_to_domain_entity(model)
 
     async def delete(self, **filter_by):
         stmt = delete(self.model).filter_by(**filter_by).returning(self.model)
         result = await self.session.execute(stmt)
-        # TODO отделить хттп эксепшны от репозитория
         try:
             model = result.scalar_one()
-        except MultipleResultsFound as exc:
-            await self.session.rollback()
-            raise HTTPException(
-                status_code=400,
-                detail="Объектов для удаления не может быть больше одного.",
-            ) from exc
-        except NoResultFound as exc:
-            await self.session.rollback()
-            raise HTTPException(
-                status_code=404, detail="Объектов для удаления не нашлось."
-            ) from exc
-        else:
-            return self.mapper.map_to_domain_entity(model)
+        except MultipleResultsFound:
+            raise ObjectMultipleResultsDeleteException
+
+        except NoResultFound:
+            raise ObjectNotFoundException
+
+        return self.mapper.map_to_domain_entity(model)
 
     async def delete_bulk(self, *filters, **filter_by):
         stmt = delete(self.model).filter(*filters).filter_by(**filter_by)

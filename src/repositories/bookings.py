@@ -39,5 +39,5 @@ class BookingsRepository(BaseRepository):
         result = await self.session.execute(query)
 
         if not result.scalar_one():
-            raise RoomUnvailableError("На выбранные даты нет свободных номеров")
+            raise RoomUnvailableError
         return await self.add(booking)

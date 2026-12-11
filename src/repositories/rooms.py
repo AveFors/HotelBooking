@@ -1,8 +1,10 @@
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import selectinload
 
+from src.exceptions import ObjectNotFoundException
 from src.models.rooms import RoomsOrm
 from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import RoomDataMapper, RoomWithRelsDataMapper
@@ -51,4 +53,17 @@ class RoomsRepository(BaseRepository):
         orm = result.scalar_one_or_none()
         if orm is None:
             return None
+        return RoomWithRelsDataMapper.map_to_domain_entity(orm)
+
+    async def get_one_with_rels(self, **filter_by):
+        query = (
+            select(self.model)
+            .options(selectinload(self.model.facilities))
+            .filter_by(**filter_by)
+        )
+        result = await self.session.execute(query)
+        try:
+            orm = result.scalar_one()
+        except NoResultFound:
+            raise ObjectNotFoundException
         return RoomWithRelsDataMapper.map_to_domain_entity(orm)

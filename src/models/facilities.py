@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, ForeignKey, String
+from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database import Base
@@ -27,3 +27,11 @@ class RoomsFacilitiesOrm(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"))
     facility_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"))
+
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id",
+            "facility_id",
+            name="uq_rooms_facilities_pair",
+        ),
+    )

@@ -4,11 +4,13 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     Body,
+    Depends,
     HTTPException,
     Query,
 )
 
-from src.api.dependencies import DBDep, PaginationDep
+from src.api.dependencies import DBDep, PaginationDep, date_range
+from src.exceptions import BadDataException, ObjectNotFoundException
 from src.schemas.hotels import (
     HotelCreate,
     HotelResponse,
@@ -19,7 +21,13 @@ from src.schemas.hotels import (
 router = APIRouter(prefix="/hotels", tags=["Отели"])
 
 
-@router.get("/", summary="Получить все отели")
+@router.get(
+    "/",
+    summary="Получить все отели",
+    dependencies=[
+        Depends(date_range),
+    ],
+)
 async def get_hotels(
     db: DBDep,
     pagination: PaginationDep,
@@ -41,9 +49,9 @@ async def get_hotel_by_id(
     db: DBDep,
     hotel_id: int,
 ) -> HotelResponse:
-    hotel = await db.hotels.get_one_or_none(id=hotel_id)
-
-    if hotel is None:
+    try:
+        hotel = await db.hotels.get_one(id=hotel_id)
+    except ObjectNotFoundException:
         raise HTTPException(
             status_code=404,
             detail="Такого отеля не существует.",
@@ -88,28 +96,48 @@ async def create_hotel(
 
 @router.put("/{hotel_id}", summary="Изменение отеля(PUT).")
 async def update_put_hotel(db: DBDep, hotel_id: int, hotel: HotelUpdatePUT) -> dict:
-    hotel = await db.hotels.edit(
-        schema=hotel,
-        id=hotel_id,
-    )
+    try:
+        hotel = await db.hotels.edit(
+            schema=hotel,
+            id=hotel_id,
+        )
+    except ObjectNotFoundException as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=exc.detail,
+        )
     await db.commit()
     return {"status": "OK", "data": hotel}
 
 
 @router.patch("/{hotel_id}", summary="Изменения отеля(PATCH)")
 async def update_patch_hotel(db: DBDep, hotel_id: int, hotel: HotelUpdatePatch) -> dict:
-    hotel = await db.hotels.edit(
-        schema=hotel,
-        id=hotel_id,
-        exclude_none=True,
-        exclude_unset=True,
-    )
+    try:
+        hotel = await db.hotels.edit(
+            schema=hotel,
+            id=hotel_id,
+            exclude_none=True,
+            exclude_unset=True,
+        )
+    except ObjectNotFoundException as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=exc.detail,
+        )
+    except BadDataException as exc:
+        raise HTTPException(status_code=422, detail=exc.detail)
     await db.commit()
     return {"status": "OK", "data": hotel}
 
 
 @router.delete("/{hotel_id}", summary="Удаление отеля.")
 async def delete_hotel(db: DBDep, hotel_id: int):
-    hotel = await db.hotels.delete(id=hotel_id)
+    try:
+        hotel = await db.hotels.delete(id=hotel_id)
+    except ObjectNotFoundException as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=exc.detail,
+        )
     await db.commit()
     return {"status": "OK", "data": hotel}

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
@@ -41,3 +42,17 @@ async def get_db():
 
 
 DBDep = Annotated[DBManager, Depends(get_db)]
+
+
+def date_range(
+    date_from: date,
+    date_to: date,
+):
+    if date_to <= date_from:
+        raise HTTPException(
+            status_code=422, detail="Дата выезда должна быть позже даты заезда."
+        )
+    return date_from, date_to
+
+
+DateRangeDep = Annotated[tuple[date, date], Depends(date_range)]
