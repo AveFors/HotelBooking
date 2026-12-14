@@ -1,23 +1,32 @@
+import logging
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
+from sqlalchemy import text
 
 sys.path.append(str(Path(__file__).parent.parent))
 
-from init_redis import redis
+logging.basicConfig(level=logging.INFO)
+
 from src.api.auth import router as router_auth
 from src.api.bookings import router as router_bookings
 from src.api.facilities import router as router_facilities
 from src.api.hotels import router as router_hotels
 from src.api.images import router as router_images
 from src.api.rooms import router as router_rooms
+from src.database import engine
+from src.init_redis import redis
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1"))
+    logging.info("PostgreSQL отвечает")
+
     await redis.connect()
     yield
     await redis.close()

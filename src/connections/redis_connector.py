@@ -1,3 +1,5 @@
+import logging
+
 from redis.asyncio import Redis
 
 
@@ -9,6 +11,8 @@ class RedisManager:
 
     async def connect(self) -> None:
         self.redis = await Redis(host=self.host, port=self.port)
+        if await self.redis.ping():
+            logging.info(f"Подключение к Redis успешно {self.host=}, {self.port=}")
 
     async def close(self) -> None:
         await self.redis.aclose()

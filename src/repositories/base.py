@@ -10,7 +10,6 @@ from src.exceptions import (
     ObjectMultipleResultsDeleteException,
     ObjectMultipleResultsEditException,
     ObjectNotFoundException,
-    UserAlreadyExists,
 )
 from src.repositories.mappers.base import DataMapper
 

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 
 from PIL import Image
@@ -36,7 +37,7 @@ def resize_image(image_path: str):
 async def sync_wrapper_over_booking_today_checkin():
     async with DBManager(session_factory=async_session_maker_null_pool) as db:
         bookings = await db.bookings.get_bookings_today()
-        print(f"{bookings=}")
+        logging.info(f"Найдено заездов на сегодня: {len(bookings)}")
 
 
 @celery_instance.task(name="booking_today_checkin")

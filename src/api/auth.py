@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, HTTPException, Response
 
 from src.api.dependencies import DBDep, UserIdDep
-from src.exceptions import ObjectAlreadyExistsException, UserAlreadyExists
+from src.exceptions import ObjectAlreadyExistsException
 from src.schemas.users import UserAdd, UserRequestAdd
 from src.services.auth import AuthService
 
