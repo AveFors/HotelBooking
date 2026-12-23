@@ -37,7 +37,7 @@ def resize_image(image_path: str):
 async def sync_wrapper_over_booking_today_checkin():
     async with DBManager(session_factory=async_session_maker_null_pool) as db:
         bookings = await db.bookings.get_bookings_today()
-        logging.info(f"Найдено заездов на сегодня: {len(bookings)}")
+        logging.info(f"Найдено заездов на сегодня: {len(bookings)}")  # noqa: LOG015
 
 
 @celery_instance.task(name="booking_today_checkin")

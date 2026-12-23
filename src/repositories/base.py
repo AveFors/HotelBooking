@@ -67,7 +67,7 @@ class BaseRepository:
         except IntegrityError as exc:
             if isinstance(exc.orig.__cause__, UniqueViolationError):
                 raise ObjectAlreadyExistsException from exc
-            raise exc
+            raise exc  # noqa: TRY201
         return self.mapper.map_to_domain_entity(result.scalar_one())
 
     async def add_bulk(

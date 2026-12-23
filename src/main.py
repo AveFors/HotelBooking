@@ -25,7 +25,7 @@ from src.init_redis import redis
 async def lifespan(app: FastAPI):
     async with engine.connect() as conn:
         await conn.execute(text("SELECT 1"))
-    logging.info("PostgreSQL отвечает")
+    logging.info("PostgreSQL отвечает")  # noqa: LOG015
 
     await redis.connect()
     yield

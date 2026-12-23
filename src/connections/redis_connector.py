@@ -1,4 +1,4 @@
-import logging
+import logging  # noqa: F401
 
 from redis.asyncio import Redis
 
