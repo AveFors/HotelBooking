@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from src.database import async_session_maker
+from src.exceptions import InvalidTokenException
 from src.services.auth import AuthService
 from src.utils.db_manager import DBManager
 
@@ -25,8 +26,14 @@ def get_access_token(request: Request):
 
 
 def get_current_user_id(token: Annotated[str, Depends(get_access_token)]) -> int:
-    decode_token = AuthService().decode_token(token)
-    return int(decode_token["sub"])
+    try:
+        decode_token = AuthService().decode_token(token)
+    except InvalidTokenException as exc:
+        raise HTTPException(status_code=401, detail=exc.detail) from exc
+    try:
+        return int(decode_token["sub"])
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=401, detail="Некорректный токен.") from exc
 
 
 UserIdDep = Annotated[int, Depends(get_current_user_id)]

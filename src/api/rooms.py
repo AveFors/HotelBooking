@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from src.api.dependencies import DBDep, PaginationDep, date_range
 from src.exceptions import (
     BadDataException,
+    HotelNotFoundException,
     ObjectMultipleResultsDeleteException,
     ObjectMultipleResultsEditException,
-    ObjectNotFoundException,
+    RoomNotFoundException,
 )
-from src.schemas.facilities import RoomFacilityCreate
-from src.schemas.rooms import RoomAdd, RoomCreate, RoomUpdatePatch, RoomUpdatePUT
+from src.schemas.rooms import RoomCreate, RoomUpdatePatch, RoomUpdatePUT
+from src.services.rooms import RoomsService
 
 router = APIRouter(prefix="/hotels/{hotel_id}/rooms", tags=["Комнаты"])
 
@@ -22,17 +23,12 @@ async def get_hotel_room_by_id(
     room_id: int,
 ):
     try:
-        room = await db.rooms.get_one_with_rels(
+        return await RoomsService(db).get_room_by_id(
             hotel_id=hotel_id,
-            id=room_id,
+            room_id=room_id,
         )
-    except ObjectNotFoundException:
-        raise HTTPException(
-            status_code=404,
-            detail="Комната не найдена.",
-        )
-
-    return room
+    except RoomNotFoundException as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
 
 
 @router.get("/", dependencies=[Depends(date_range)])
@@ -43,9 +39,8 @@ async def get_rooms(
     date_to: date,
     date_from: date,
 ):
-    return await db.rooms.get_filtered_by_time(
-        limit=pagination.per_page,
-        offset=pagination.per_page * (pagination.page - 1),
+    return await RoomsService(db).get_filtered_by_time(
+        pagination=pagination,
         hotel_id=hotel_id,
         date_to=date_to,
         date_from=date_from,
@@ -59,22 +54,9 @@ async def create_hotel_room(
     room: RoomCreate,
 ):
     try:
-        await db.hotels.get_one(id=hotel_id)
-    except ObjectNotFoundException as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=exc.detail,
-        )
-    new_room = RoomAdd(hotel_id=hotel_id, **room.model_dump())
-    created_room = await db.rooms.add(schema=new_room)
-
-    rooms_facilities = [
-        RoomFacilityCreate(room_id=created_room.id, facility_id=f_id)
-        for f_id in (room.facility_ids or [])
-    ]
-
-    await db.room_facilities.add_bulk(rooms_facilities)
-    await db.commit()
+        created_room = await RoomsService(db).create_room(hotel_id=hotel_id, room=room)
+    except HotelNotFoundException as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
     return {"status": "OK", "data": created_room}
 
 
@@ -86,35 +68,19 @@ async def update_hotel_room_put(
     room: RoomUpdatePUT,
 ):
     try:
-        update_room = await db.rooms.edit(
-            room,
+        updated_room = await RoomsService(db).update_room(
             hotel_id=hotel_id,
-            id=room_id,
-            exclude={"facility_ids"},
+            room_id=room_id,
+            room=room,
         )
+    except (HotelNotFoundException, RoomNotFoundException) as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
     except BadDataException as exc:
-        raise HTTPException(status_code=422, detail=exc.detail)
-
-    except ObjectNotFoundException as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=exc.detail,
-        )
-
+        raise HTTPException(status_code=422, detail=exc.detail) from exc
     except ObjectMultipleResultsEditException as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=exc.detail,
-        )
+        raise HTTPException(status_code=400, detail=exc.detail) from exc
 
-    result = await db.room_facilities.set_rooms_facilities(
-        room_id=room_id,
-        facility_ids=room.facility_ids,
-    )
-
-    await db.commit()
-    update_room.facility_ids = sorted(result["new_ids"])
-    return {"status": "OK", "data": update_room}
+    return {"status": "OK", "data": updated_room}
 
 
 @router.patch("/{room_id}", summary="Частично обновить комнату")
@@ -124,68 +90,32 @@ async def update_hotel_room_patch(
     room_id: int,
     room: RoomUpdatePatch,
 ):
-    values = room.model_dump(
-        exclude_unset=True,
-        exclude={"facility_ids"},
-    )
-    if values:
-        try:
-            update_room = await db.rooms.edit(
-                room,
-                hotel_id=hotel_id,
-                id=room_id,
-                exclude_unset=True,
-                exclude={"facility_ids"},
-            )
-        except ObjectNotFoundException as exc:
-            raise HTTPException(
-                status_code=404,
-                detail=exc.detail,
-            )
-    else:
-        try:
-            update_room = await db.rooms.get_one(
-                id=room_id,
-                hotel_id=hotel_id,
-            )
-        except ObjectNotFoundException as exc:
-            raise HTTPException(
-                status_code=404,
-                detail=exc.detail,
-            )
-
-    if room.facility_ids is not None:
-        result = await db.room_facilities.set_rooms_facilities(
+    try:
+        updated_room = await RoomsService(db).update_room(
+            hotel_id=hotel_id,
             room_id=room_id,
-            facility_ids=room.facility_ids,
+            room=room,
         )
-        response_ids = result["new_ids"]
-    else:
-        links = await db.room_facilities.get_all(room_id=room_id)
-        response_ids = {link.facility_id for link in links}
+    except (HotelNotFoundException, RoomNotFoundException) as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
+    except BadDataException as exc:
+        raise HTTPException(status_code=422, detail=exc.detail) from exc
+    except ObjectMultipleResultsEditException as exc:
+        raise HTTPException(status_code=400, detail=exc.detail) from exc
 
-    await db.commit()
-    update_room.facility_ids = sorted(response_ids)
-    return {"status": "OK", "data": update_room}
+    return {"status": "OK", "data": updated_room}
 
 
 @router.delete("/{room_id}", summary="Удалить комнату")
 async def delete_hotel_room(db: DBDep, hotel_id: int, room_id: int):
     try:
-        delete_room = await db.rooms.delete(
+        deleted_room = await RoomsService(db).delete_room(
             hotel_id=hotel_id,
-            id=room_id,
+            room_id=room_id,
         )
-    except ObjectNotFoundException as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=exc.detail,
-        )
-
+    except RoomNotFoundException as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
     except ObjectMultipleResultsDeleteException as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=exc.detail,
-        )
-    await db.commit()
-    return {"status": "OK", "data": delete_room}
+        raise HTTPException(status_code=400, detail=exc.detail) from exc
+
+    return {"status": "OK", "data": deleted_room}

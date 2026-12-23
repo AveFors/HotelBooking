@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException
 
+from services.bookings import BookingsService
 from src.api.dependencies import DBDep, PaginationDep, UserIdDep
-from src.exceptions import ObjectNotFoundException, RoomUnvailableError
-from src.schemas.bookings import BookingAdd, BookingCreate, BookingResponse
+from src.exceptions import RoomNotFoundException, RoomUnvailableError
+from src.schemas.bookings import BookingCreate, BookingResponse
 
 router = APIRouter(prefix="/bookings", tags=["Бронирования"])
 
@@ -14,31 +15,16 @@ async def create_booking(
     db: DBDep,
 ) -> dict:
     try:
-        room = await db.rooms.get_one(id=booking.room_id)
-    except ObjectNotFoundException as exc:
-        raise HTTPException(
-            status_code=404,
-            detail="Комната не найдена.",
+        booking = await BookingsService(db).create_booking(
+            user_id=user_id,
+            booking=booking,
         )
-
-    booking_data = BookingAdd(
-        **booking.model_dump(),
-        user_id=user_id,
-        price=room.price,
-    )
-    try:
-        added_booking = await db.bookings.add_booking(
-            hotel_id=room.hotel_id,
-            booking=booking_data,
-        )
+    except RoomNotFoundException as exc:
+        raise HTTPException(status_code=404, detail=exc.detail) from exc
     except RoomUnvailableError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=exc.detail,
-        )
-    await db.commit()
+        raise HTTPException(status_code=409, detail=exc.detail) from exc
 
-    return {"status": "OK", "booking": added_booking}
+    return {"status": "OK", "booking": booking}
 
 
 @router.get("/", summary="Получение всех бронирований")
@@ -46,9 +32,8 @@ async def get_all_bookings(
     db: DBDep,
     pagination: PaginationDep,
 ) -> list[BookingResponse]:
-    return await db.bookings.get_all_by_pagination(
-        limit=pagination.per_page,
-        offset=(pagination.per_page * (pagination.page - 1)),
+    return await BookingsService(db).get_all_bookings(
+        pagination=pagination,
     )
 
 
@@ -58,8 +43,7 @@ async def get_all_my_bookings(
     user_id: UserIdDep,
     pagination: PaginationDep,
 ) -> list[BookingResponse]:
-    return await db.bookings.get_all_by_pagination(
-        limit=pagination.per_page,
-        offset=(pagination.per_page * (pagination.page - 1)),
+    return await BookingsService(db).get_all_my_bookings(
         user_id=user_id,
+        pagination=pagination,
     )

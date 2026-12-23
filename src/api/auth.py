@@ -3,8 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Body, HTTPException, Response
 
 from src.api.dependencies import DBDep, UserIdDep
-from src.exceptions import ObjectAlreadyExistsException
-from src.schemas.users import UserAdd, UserRequestAdd
+from src.exceptions import (
+    UserAlreadyExistsException,
+    UserNotFoundException,
+    UserNotRegisteredException,
+    VerificationException,
+)
+from src.schemas.users import UserRequestAdd
 from src.services.auth import AuthService
 
 router = APIRouter(prefix="/auth")
@@ -28,17 +33,10 @@ async def register(
         ),
     ],
 ):
-    hashed_password = AuthService().hash_password(user.password)
-    new_hashed_user = UserAdd(
-        email=user.email,
-        hashed_password=hashed_password,
-    )
     try:
-        await db.users.add(new_hashed_user)
-    except ObjectAlreadyExistsException as exc:
-        raise HTTPException(status_code=409, detail="Пользователь уже зарегестрирован.")
-
-    await db.commit()
+        await AuthService(db).register_user(user)
+    except UserAlreadyExistsException as exc:
+        raise HTTPException(status_code=409, detail=exc.detail) from exc
     return {"status": "OK"}
 
 
@@ -48,16 +46,11 @@ async def login(
     user: Annotated[UserRequestAdd, Body()],
     response: Response,
 ):
-    db_user = await db.users.get_user_with_hash_password(email=user.email)
-    if not db_user:
-        raise HTTPException(
-            status_code=401, detail="Пользователь с таким email не зарегестрирован."
-        )
-    if not AuthService().verify_password(
-        plain_password=user.password, hashed_password=db_user.hashed_password
-    ):
-        raise HTTPException(status_code=401, detail="Неверный email или пароль.")
-    access_token = AuthService().create_access_token(data={"sub": str(db_user.id)})
+    try:
+        access_token = await AuthService(db).login(user)
+    except (UserNotRegisteredException, VerificationException) as exc:
+        raise HTTPException(status_code=401, detail=exc.detail) from exc
+
     response.set_cookie(
         "access_token",
         access_token,
@@ -79,10 +72,10 @@ async def profile(
     user_id: UserIdDep,
     db: DBDep,
 ):
-    user = await db.users.get_one_or_none(
-        id=user_id,
-    )
-
+    try:
+        user = await AuthService(db).get_profile(user_id)
+    except UserNotFoundException as exc:
+        raise HTTPException(status_code=404, detail=exc.detail)
     return {
         "user_id": user.id,
         "email": user.email,
