@@ -10,11 +10,6 @@ from src.utils.db_manager import DBManager
 
 
 @celery_instance.task
-def test_task():
-    pass
-
-
-@celery_instance.task
 def resize_image(image_path: str):
     output_dir = Path("src/static/images")
     output_dir.mkdir(parents=True, exist_ok=True)

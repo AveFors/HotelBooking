@@ -1,0 +1,88 @@
+services:
+  booking_backend_service:
+    container_name: "booking_back"
+    build:
+      context: .
+    networks:
+      - MyNetwork
+    ports:
+      - "8000:8000"
+    volumes:
+      - booking-images:/app/src/static/images
+    env_file: 
+      - ".env"
+    depends_on:
+      booking_db_service:
+        condition: service_healthy
+      booking_cache_service:
+        condition: service_healthy
+
+  booking_cache_service:
+    image: "redis:7.4"
+    container_name: "booking_cache"
+    ports:
+      - "7379:6379"
+    networks:
+      - MyNetwork
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    
+  booking_db_service:
+    image: "postgres:17"
+    container_name: "booking_db"
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    networks:
+      - MyNetwork
+    ports:
+      - "6432:5432"
+    volumes:
+      - "pg-booking-data:/var/lib/postgresql/data/"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  booking_celery_worker_service:
+    container_name: "booking_celery_worker"
+    volumes:
+      - booking-images:/app/src/static/images
+    build:
+      context: .
+    networks:
+      - MyNetwork
+    env_file:
+      - ".env"
+    command: "celery -A src.tasks.celery_app:celery_instance worker -l INFO"
+    depends_on:
+      booking_db_service:
+        condition: service_healthy
+      booking_cache_service:
+        condition: service_healthy
+
+  booking_celery_beat_service:
+    container_name: "booking_celery_beat"
+    build:
+      context: .
+    networks:
+      - MyNetwork
+    env_file:
+      - ".env"
+    command: "celery -A src.tasks.celery_app:celery_instance beat -l INFO"
+    depends_on:
+      booking_cache_service:
+        condition: service_healthy
+
+networks:
+  MyNetwork:
+    external: true
+
+volumes:
+  pg-booking-data:
+  booking-images:

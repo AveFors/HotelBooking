@@ -19,7 +19,6 @@ class BookingsRepository(BaseRepository):
         today = datetime.now(tz=ZoneInfo("Europe/Moscow")).date()
         query = select(BookingsOrm).filter_by(date_from=today)
         result = await self.session.execute(query)
-        print(result)
         return [
             self.mapper.map_to_domain_entity(booking)
             for booking in result.scalars().all()

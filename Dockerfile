@@ -12,4 +12,8 @@ COPY . .
 
 
 
-CMD ["python", "src/main.py"]
+CMD ["sh", "-c", "alembic upgrade head && exec python src/main.py"]
+
+
+
+

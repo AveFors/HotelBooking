@@ -11,9 +11,9 @@ celery_instance = Celery(
 )
 
 
-celery_instance.conf.beat_scheadule = {
+celery_instance.conf.beat_schedule = {
     "name": {
         "task": "booking_today_checkin",
-        "schedule": "5",
+        "schedule": 5,
     }
 }
