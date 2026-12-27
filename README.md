@@ -2,9 +2,9 @@
 
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![SQLAlchemy 2](https://img.shields.io/badge/SQLAlchemy-2.0-B3261E?logo=sqlalchemy&logoColor=white)
+![SQLAlchemy 2](docs/badges/sqlalchemy.svg)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
-![Redis 7.4](https://img.shields.io/badge/Redis-7.4-B82521?logo=redis&logoColor=white)
+![Redis 7.4](docs/badges/redis.svg)
 ![Celery](https://img.shields.io/badge/Celery-37814A?logo=celery&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-1769AA?logo=docker&logoColor=white)
 
